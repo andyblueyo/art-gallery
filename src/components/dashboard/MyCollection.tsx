@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { returnArtwork } from "@/app/actions/return-artwork";
 import { artworkImageUrl } from "@/lib/artwork-image";
+import { galleryHref } from "@/lib/handle";
 
 interface MyCollectionProps {
   userId: string;
@@ -82,7 +83,7 @@ export function MyCollection({ userId }: MyCollectionProps) {
             const name = artwork.profiles.display_name ?? handle;
             return (
               <div key={piece.id} className="group relative rounded-xl overflow-hidden border border-[#d8ceb8] bg-white/30 hover:border-[#c8a040] transition-colors">
-                <a href={`https://${handle}.galleryclub.online`} className="block">
+                <a href={galleryHref(handle) ?? undefined} className="block">
                   <div className="aspect-square bg-[#ede7da] overflow-hidden">
                     <img
                       src={artworkImageUrl(artwork.file_url, 800)}

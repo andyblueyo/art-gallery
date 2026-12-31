@@ -22,3 +22,17 @@ export function isValidHandle(handle: string): boolean {
 export function normalizeHandle(handle: string): string {
   return handle.toLowerCase().trim();
 }
+
+/**
+ * For a handle read from the database rather than typed into a form.
+ * isValidHandle() tidies its input before it checks, so on its own it would
+ * let "Abc " through.
+ */
+export function isSafeHandle(handle: string): boolean {
+  return isValidHandle(handle) && handle === normalizeHandle(handle);
+}
+
+/** Address of an artist's gallery, or null if the handle can't have one. */
+export function galleryHref(handle: string): string | null {
+  return isSafeHandle(handle) ? `https://${handle}.galleryclub.online` : null;
+}

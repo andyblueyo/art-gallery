@@ -168,7 +168,7 @@ export function GalleryCard({ gallery }: { gallery: DirectoryGallery }) {
         <div className="min-w-0 flex-1">
           <p className="font-medium truncate">{name}</p>
           <p style={{ color: "#888780" }} className="text-xs truncate">
-            {new URL(gallery.url).host}
+            {gallery.url.replace(/^https?:\/\//, "")}
           </p>
         </div>
         <p style={{ color: "#888780" }} className="text-xs shrink-0">

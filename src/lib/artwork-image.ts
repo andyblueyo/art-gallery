@@ -47,3 +47,13 @@ export function avatarImageUrl(url: string, size: number): string {
   const sep = base.includes("?") ? "&" : "?";
   return `${base}${sep}width=${size}&height=${size}&resize=cover&quality=${ARTWORK_IMAGE_QUALITY}`;
 }
+
+// Room for the longest file name an upload can have, once it's encoded.
+const STORED_URL_MAX = 1000;
+
+/** A stored picture address, or null unless it's in this project's Storage. */
+export function ownStorageUrl(url: string | null | undefined): string | null {
+  if (!url || url.length > STORED_URL_MAX) return null;
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
+  return url.startsWith(`${base}/storage/v1/`) ? url : null;
+}

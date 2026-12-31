@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SiteNav } from "@/components/layout/SiteNav";
 import { GalleryCarousel } from "@/components/explore/GalleryCarousel";
 import { getGalleryDirectory } from "@/lib/directory-server";
+import { galleryHref } from "@/lib/handle";
 import { getGalleryUrl } from "@/lib/url";
 import type { GalleryDirectoryEntry } from "@/lib/types";
 
@@ -54,6 +55,7 @@ export default async function HomePage() {
   const handle = user
   ? (await supabase.from("profiles").select("handle").eq("id", user.id).single()).data?.handle
   : null;
+  const myGalleryHref = handle ? galleryHref(handle) : null;
   return (
     <div style={{ backgroundColor: "#F2EDE3" }} className="min-h-screen flex flex-col">
       <SiteNav signedIn={!!user} />
@@ -78,8 +80,8 @@ export default async function HomePage() {
           a space for REAL art: no algorithms, no ai images. just artists sharing work they make.
         </p>
 
-        {user ? (
-          <Link href={`https://${handle}.galleryclub.online`} style={{ backgroundColor: "#2C2A22", color: "#F2EDE3" }}
+        {user ? myGalleryHref && (
+          <Link href={myGalleryHref} style={{ backgroundColor: "#2C2A22", color: "#F2EDE3" }}
             className="px-8 py-3 rounded-lg hover:opacity-90 transition-opacity font-medium mb-6">
             view my gallery
           </Link>

@@ -11,6 +11,7 @@ import {
 } from "@/lib/gallery-wall-map";
 import { buildGalleryLayout, GALLERY_WALL_MAX } from "@/lib/gallery-layout";
 import { buildSupportLinks } from "@/lib/support-platforms";
+import { safeBackground } from "@/lib/wall-background";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -160,6 +161,7 @@ export default async function PublicGalleryPage({ params }: PageProps) {
   const wallPieces = gallery.artworks.slice(0, GALLERY_WALL_MAX);
   const layout = buildGalleryLayout(wallPieces.length);
   const wallArtworks = artworksToWallArtworks(wallPieces);
+  const background = safeBackground(primaryGallery);
 
   const artist = {
     ...profileToWallArtist(
@@ -189,19 +191,19 @@ export default async function PublicGalleryPage({ params }: PageProps) {
         layoutMode={gallery.profile.layout_mode ?? "auto"}
         collectorCoinBalance={collectorCoinBalance}
         collectableItems={collectableItems}
-        backgroundType={(primaryGallery?.background_type as 'color' | 'image') ?? 'color'}
-        backgroundColor={primaryGallery?.background_color ?? '#e8ddd0'}
-        backgroundImageUrl={primaryGallery?.background_image_url ?? null}
-        backgroundImageMode={(primaryGallery?.background_image_mode as 'cover' | 'tile') ?? null}
+        backgroundType={background.type}
+        backgroundColor={background.color}
+        backgroundImageUrl={background.imageUrl}
+        backgroundImageMode={background.imageMode}
         gallery={primaryGallery ? {
           id: primaryGallery.id,
           name: primaryGallery.name,
           slug: primaryGallery.slug,
           isPrimary: primaryGallery.is_primary,
-          backgroundType: (primaryGallery.background_type as 'color' | 'image') ?? 'color',
-          backgroundColor: primaryGallery.background_color ?? '#e8ddd0',
-          backgroundImageUrl: primaryGallery.background_image_url ?? null,
-          backgroundImageMode: (primaryGallery.background_image_mode as 'cover' | 'tile') ?? null,
+          backgroundType: background.type,
+          backgroundColor: background.color,
+          backgroundImageUrl: background.imageUrl,
+          backgroundImageMode: background.imageMode,
         } : null}
       />
     </>

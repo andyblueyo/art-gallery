@@ -22,6 +22,7 @@ import {
   type WallArtwork,
 } from "@/lib/gallery-wall-data";
 import { DEFAULT_FRAME_FILE } from "@/lib/frames";
+import { galleryHref } from "@/lib/handle";
 import { createClient } from "@/lib/supabase/client";
 
 interface GallerySalonWallProps {
@@ -654,7 +655,7 @@ function CustomLayoutView({
   const linkHrefFor = (piece: GalleryPiece) => {
     const artistHandle = piece.inventory_item?.artwork?.artist_handle;
     return artistHandle && artistHandle.toLowerCase() !== handle.toLowerCase()
-      ? `https://${artistHandle}.galleryclub.online`
+      ? galleryHref(artistHandle)
       : null;
   };
 

@@ -8,10 +8,13 @@
 // than rebuilt on every view.
 
 import { unstable_cache } from "next/cache";
+import { ownStorageUrl } from "@/lib/artwork-image";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDemoGallery } from "@/lib/demo-data";
 import { GALLERY_WALL_MAX } from "@/lib/gallery-layout";
+import { isSafeHandle } from "@/lib/handle";
+import { safeBackground } from "@/lib/wall-background";
 import type {
   Artwork,
   GalleryDirectoryEntry,
@@ -60,13 +63,36 @@ async function optional<T>(label: string, rows: Promise<T[]>): Promise<T[]> {
   }
 }
 
-// Same fallbacks as the gallery page.
-function toBackground(g: GalleryRow | undefined): WallBackground {
+// Rows are tidied as they're read, so one odd row can't break or bloat the
+// pages everyone shares. The demo galleries skip this, because their pictures
+// come from other sites.
+const NAME_MAX = 50; // same as the profile form
+const FRAME_FILE_MAX = 100;
+const COVER_PIECES_MAX = 60;
+
+function cleanProfile(profile: ProfileRow): ProfileRow | null {
+  if (!isSafeHandle(profile.handle)) {
+    console.warn("[directory] left out a profile with an unusable handle:", profile.id);
+    return null;
+  }
   return {
-    type: g?.background_type === "image" && g.background_image_url ? "image" : "color",
-    color: g?.background_color ?? "#e8ddd0",
-    imageUrl: g?.background_image_url ?? null,
-    imageMode: g?.background_image_mode === "tile" ? "tile" : g?.background_image_mode === "cover" ? "cover" : null,
+    ...profile,
+    display_name: (profile.display_name ?? "").slice(0, NAME_MAX),
+    avatar_url: ownStorageUrl(profile.avatar_url) ?? "",
+  };
+}
+
+function cleanArtwork<T extends Pick<Artwork, "file_url" | "file_type" | "frame_file">>(
+  art: T | null | undefined
+): T | null {
+  const file_url = ownStorageUrl(art?.file_url);
+  if (!art || !file_url) return null;
+  const frameOk = (art.frame_file?.length ?? 0) <= FRAME_FILE_MAX;
+  return {
+    ...art,
+    file_url,
+    file_type: art.file_type === "pdf" ? "pdf" : "image",
+    frame_file: frameOk ? art.frame_file : null,
   };
 }
 
@@ -77,8 +103,8 @@ function toWall(background: WallBackground, pieces: GalleryPiece[], artworks: Ar
     return {
       layout: "custom",
       background,
-      pieces: pieces.flatMap((piece, i) => {
-        const art = piece.inventory_item?.artwork;
+      pieces: pieces.slice(0, COVER_PIECES_MAX).flatMap((piece, i) => {
+        const art = cleanArtwork(piece.inventory_item?.artwork);
         if (!art) return [];
         return [{
           fileUrl: art.file_url,
@@ -207,11 +233,15 @@ async function fetchDirectory(): Promise<GalleryDirectoryEntry[]> {
       })
   );
 
-  return toEntries(profiles, artworks, (profileId, list) => {
-    const gallery = galleryByUser.get(profileId);
-    const pieces = gallery ? piecesByGallery.get(gallery.id) ?? [] : [];
-    return toWall(toBackground(gallery), pieces, list);
-  });
+  return toEntries(
+    profiles.flatMap((profile) => cleanProfile(profile) ?? []),
+    artworks.flatMap((art) => cleanArtwork(art) ?? []),
+    (profileId, list) => {
+      const gallery = galleryByUser.get(profileId);
+      const pieces = gallery ? piecesByGallery.get(gallery.id) ?? [] : [];
+      return toWall(safeBackground(gallery), pieces, list);
+    }
+  );
 }
 
 const getCachedDirectory = unstable_cache(fetchDirectory, ["gallery-directory"], {
@@ -224,7 +254,7 @@ export async function getGalleryDirectory(): Promise<GalleryDirectoryEntry[]> {
     return toEntries(
       demos.map((d) => d.profile),
       demos.flatMap((d) => d.artworks),
-      (_, list) => toWall(toBackground(undefined), [], list)
+      (_, list) => toWall(safeBackground(undefined), [], list)
     );
   }
 
