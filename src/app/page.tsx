@@ -72,6 +72,7 @@ export default async function HomePage() {
             alt="Ornate frame"
             width={300}
             height={300}
+            priority
             className="w-full h-auto"
           />
         </div>
