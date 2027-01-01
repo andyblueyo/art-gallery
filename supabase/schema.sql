@@ -1,7 +1,7 @@
 -- artpenny database schema
 --
 -- Snapshot of the live database, taken from pg_catalog on 2026-09-19, plus
--- migration 021.
+-- migrations 021 and 022.
 -- This is for building a fresh Supabase project. Do not run it against the
 -- live database: change that through supabase/migrations/, then update this
 -- file to match.
@@ -104,7 +104,12 @@ create table public.artworks (
     and char_length(frame_file) <= 200
   ),
   constraint file_type_known check (file_type in ('image', 'pdf')),
-  constraint edition_total_min check (edition_total >= 0)
+  constraint edition_total_min check (edition_total >= 0),
+  constraint file_in_own_folder check (
+    file_url ~ '/[A-Za-z0-9-]+\.[a-z]+$'
+    and regexp_replace(file_url, '[^/]+$', '')
+      = public.storage_url() || 'object/public/artworks/' || artist_id::text || '/'
+  )
 );
 
 create table public.frame_categories (
@@ -951,27 +956,21 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
   ('avatars', 'avatars', true, null, array['image/*']),
   ('frames', 'frames', true, null, array['image/png', 'image/webp', 'image/avif']);
 
--- artworks bucket
-create policy "public can view files"
-  on storage.objects for select using (bucket_id = 'artworks');
+-- The buckets are public, so opening a file by its address needs no policy.
+-- These decide who can list files, which replacing one needs as well.
+create policy "Users can list their own files"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id in ('artworks', 'avatars')
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
 
+-- artworks bucket. No update or delete: a collected piece must not change.
 create policy "Users can upload their own artworks"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'artworks' and auth.uid()::text = (storage.foldername(name))[1]);
 
-create policy "Users can update their own artworks"
-  on storage.objects for update to authenticated
-  using (bucket_id = 'artworks' and auth.uid()::text = (storage.foldername(name))[1])
-  with check (bucket_id = 'artworks' and auth.uid()::text = (storage.foldername(name))[1]);
-
-create policy "owners can delete"
-  on storage.objects for delete
-  using (bucket_id = 'artworks' and auth.uid()::text = (storage.foldername(name))[1]);
-
 -- avatars bucket
-create policy "Avatars are publicly viewable"
-  on storage.objects for select using (bucket_id = 'avatars');
-
 create policy "Users can upload their own avatar"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
@@ -982,8 +981,9 @@ create policy "Users can update their own avatar"
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- frames bucket
-create policy "frames bucket public read"
-  on storage.objects for select using (bucket_id = 'frames');
+create policy "frames bucket admin read"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'frames' and public.is_admin());
 
 create policy "frames bucket admin insert"
   on storage.objects for insert

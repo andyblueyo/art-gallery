@@ -145,11 +145,12 @@ export function GallerySettingsPanel({
       let finalImageUrl: string | null = bgTab === 'image' ? (bgImageUrl ?? null) : null;
 
       if (bgTab === 'image' && selectedFile) {
-        const filename = `${Date.now()}-${selectedFile.name}`;
-        const path = `${profileId}/gallery-backgrounds/${filename}`;
+        // Not the original file name: a # or ? in it cuts the address short.
+        const ext = selectedFile.type.split('/')[1];
+        const path = `${profileId}/gallery-backgrounds/${crypto.randomUUID()}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from('artworks')
-          .upload(path, selectedFile, { upsert: true });
+          .upload(path, selectedFile, { upsert: false });
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from('artworks').getPublicUrl(path);
         finalImageUrl = urlData.publicUrl;
