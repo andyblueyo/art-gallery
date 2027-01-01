@@ -1,5 +1,7 @@
 const HANDLE_REGEX = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 
+// The database has the same pattern and the same list (handle_allowed on
+// profiles), so changing either one here needs a migration too.
 const RESERVED_HANDLES = new Set([
   "signup",
   "login",
@@ -9,6 +11,18 @@ const RESERVED_HANDLES = new Set([
   "admin",
   "www",
   "app",
+  "terms",
+  "privacy",
+  "mail",
+  "support",
+  "help",
+  "status",
+  "about",
+  "blog",
+  "security",
+  "staff",
+  "official",
+  "galleryclub",
 ]);
 
 export function isValidHandle(handle: string): boolean {

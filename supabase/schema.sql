@@ -1,6 +1,7 @@
 -- artpenny database schema
 --
--- Snapshot of the live database, taken from pg_catalog on 2026-09-19.
+-- Snapshot of the live database, taken from pg_catalog on 2026-09-19, plus
+-- migration 021.
 -- This is for building a fresh Supabase project. Do not run it against the
 -- live database: change that through supabase/migrations/, then update this
 -- file to match.
@@ -13,7 +14,18 @@
 -- Tables
 -- ---------------------------------------------------------------------------
 
+-- Where this project keeps its files. Every Supabase project has its own
+-- address, so this is the one line to change when building another.
+create or replace function public.storage_url()
+returns text
+language sql
+immutable
+as $$
+  select 'https://tlrhxlhzarpuqgtmuwfe.supabase.co/storage/v1/'
+$$;
+
 -- Profiles (extends auth.users). Rows are inserted by the client on signup.
+-- Keep the reserved handles the same as in src/lib/handle.ts.
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   handle text not null unique,
@@ -31,7 +43,33 @@ create table public.profiles (
   kofi_handle text,
   patreon_handle text,
   paypal_handle text,
-  buymeacoffee_handle text
+  buymeacoffee_handle text,
+  constraint handle_allowed check (
+    handle ~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
+    and handle not in (
+      'signup', 'login', 'dashboard', 'explore', 'api', 'admin', 'www', 'app',
+      'terms', 'privacy', 'mail', 'support', 'help', 'status', 'about', 'blog',
+      'security', 'staff', 'official', 'galleryclub'
+    )
+  ),
+  constraint text_lengths check (
+    char_length(display_name) <= 80
+    and char_length(bio) <= 300
+    and char_length(location) <= 100
+    and char_length(instagram_url) <= 200
+    and char_length(venmo_handle) <= 80
+    and char_length(cashapp_handle) <= 80
+    and char_length(kofi_handle) <= 80
+    and char_length(patreon_handle) <= 80
+    and char_length(paypal_handle) <= 80
+    and char_length(buymeacoffee_handle) <= 80
+    and char_length(layout_mode) <= 20
+  ),
+  constraint avatar_in_storage check (
+    avatar_url is null
+    or avatar_url = ''
+    or (starts_with(avatar_url, public.storage_url()) and char_length(avatar_url) <= 1000)
+  )
 );
 
 create table public.admin_users (
@@ -57,7 +95,16 @@ create table public.artworks (
   editions_remaining integer default 1,
   deleted_at timestamptz,
   constraint edition_total_max check (edition_total <= 10),
-  constraint price_coins_min check (price_coins is null or price_coins >= 1)
+  constraint price_coins_min check (price_coins is null or price_coins >= 1),
+  constraint text_lengths check (
+    char_length(title) <= 200
+    and char_length(medium) <= 100
+    and char_length(description) <= 2000
+    and char_length(file_url) <= 1000
+    and char_length(frame_file) <= 200
+  ),
+  constraint file_type_known check (file_type in ('image', 'pdf')),
+  constraint edition_total_min check (edition_total >= 0)
 );
 
 create table public.frame_categories (
@@ -106,8 +153,25 @@ create table public.galleries (
   background_type text not null default 'color' check (background_type in ('color', 'image')),
   background_color text not null default '#e8ddd0',
   background_image_url text,
-  background_image_mode text check (background_image_mode in ('cover', 'tile'))
+  background_image_mode text check (background_image_mode in ('cover', 'tile')),
+  constraint text_lengths check (
+    char_length(name) <= 60
+    and char_length(slug) <= 60
+  ),
+  constraint background_color_plain check (
+    background_color ~ '^[A-Za-z0-9_\s#.,%()/-]{0,64}$'
+  ),
+  constraint background_in_storage check (
+    background_image_url is null
+    or background_image_url = ''
+    or (starts_with(background_image_url, public.storage_url()) and char_length(background_image_url) <= 1000)
+  )
 );
+
+-- One main gallery each. create_primary_gallery() adds it at sign-up.
+create unique index galleries_one_primary_each
+  on public.galleries (user_id)
+  where is_primary;
 
 -- One row per owned edition. Edition 0 is the artist's own copy.
 create table public.inventory_items (
