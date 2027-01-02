@@ -29,7 +29,4 @@ Must use singleton pattern. Do NOT remove the `let client` variable.
 The `setAll` function must NOT create a new NextResponse. See WARNING comment in file.
 
 ## src/components/auth/AuthForm.tsx
-Login uses a server action from `src/app/login/actions.ts`. Do NOT revert to client-side signInWithPassword.
-
-## src/app/login/actions.ts
-This file must exist. Do NOT delete it.
+Login signs in from the browser with `signInWithPassword`. Do NOT move it to a server action: Supabase limits sign-ins per IP address, so everyone would share the server's limit. `?next=` must only lead to pages on this site.

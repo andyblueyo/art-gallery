@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { signIn } from "@/app/login/actions";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -11,6 +10,17 @@ type Mode = "login" | "signup";
 
 interface AuthFormProps {
   mode: Mode;
+}
+
+/** The `?next=` address if it is on this site, otherwise the dashboard. */
+function pageOnThisSite(next: string): string {
+  try {
+    const url = new URL(next, window.location.origin);
+    if (url.origin === window.location.origin) return url.href;
+  } catch {
+    // Not a valid address.
+  }
+  return "/dashboard";
 }
 
 export function AuthForm({ mode }: AuthFormProps) {
@@ -70,7 +80,6 @@ export function AuthForm({ mode }: AuthFormProps) {
           password,
         });
         if (signInError) throw signInError;
-        window.location.replace("/dashboard");
       } else {
         if (!agreedNotAI || !agreedToS) {
           throw new Error("Please confirm both checkboxes before creating your account.");
@@ -108,7 +117,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         if (profileError) throw profileError;
       }
 
-      window.location.href = "/dashboard";
+      window.location.href = mode === "login" ? pageOnThisSite(next) : "/dashboard";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
